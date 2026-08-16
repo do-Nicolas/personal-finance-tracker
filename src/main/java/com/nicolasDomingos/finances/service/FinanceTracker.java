@@ -16,11 +16,11 @@ public class FinanceTracker {
         }
     }
     public void startDB() throws SQLException {
-        Connection connection = ConnectionFactory.criarConexao();
-        criarTabelas(connection);
+        Connection connection = ConnectionFactory.createConnection();
+        createTables(connection);
         new TransactionDAO(connection);
     }
-    private void criarTabelas(Connection connection) throws SQLException {
+    private void createTables(Connection connection) throws SQLException {
         try(Statement stmt = connection.createStatement()){
             stmt.execute("""
                     CREATE TABLE IF NOT EXISTS transactions (
@@ -28,7 +28,7 @@ public class FinanceTracker {
                         description TEXT NOT NULL,
                         amount REAL NOT NULL,
                         type TEXT NOT NULL,
-                        category TEXT
+                        category TEXT NOT NULL,
                         date TEXT NOT NULL
                     );
                     """);
