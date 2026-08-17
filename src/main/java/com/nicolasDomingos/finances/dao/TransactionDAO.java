@@ -4,6 +4,7 @@ import com.nicolasDomingos.finances.model.Category;
 import com.nicolasDomingos.finances.model.Transaction;
 import com.nicolasDomingos.finances.model.TransactionType;
 
+import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.sql.*;
 import java.time.LocalDate;
@@ -35,7 +36,7 @@ public class TransactionDAO {
         }
     }
 
-    public void removeTransaction(Long id) throws SQLException {
+    public void removeTransaction(long id) throws SQLException {
         String sql = "DELETE FROM transactions WHERE id = ?";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setLong(1, id);
@@ -43,7 +44,7 @@ public class TransactionDAO {
         }
     }
 
-    public Transaction getById(Long id) throws SQLException {
+    public Transaction getById(long id) throws SQLException {
         String sql = "SELECT * FROM transactions WHERE id = ?";
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setLong(1, id);
@@ -75,4 +76,51 @@ public class TransactionDAO {
 
         return new Transaction(id, description, amount, type, category, date);
     }
+
+    public boolean existsById(long id) throws SQLException{
+        String sql = "SELECT 1 FROM transactions WHERE id = ?";
+        try(PreparedStatement stmt = connection.prepareStatement(sql)){
+            stmt.setLong(1, id);
+            try(ResultSet rs = stmt.executeQuery()){
+                return rs.next();
+            }
+        }
+    }
+
+    public List<Transaction> search(LocalDate startDate, LocalDate endDate, TransactionType type, Category category) throws SQLException {
+        StringBuilder sql = new StringBuilder("SELECT * FROM transactions WHERE 1=1");
+        List<String> params = new ArrayList<>();
+
+        if (startDate != null) {
+            sql.append(" AND date >= ?");
+            params.add(startDate.toString());
+        }
+        if (endDate != null) {
+            sql.append(" AND date <= ?");
+            params.add(endDate.toString());
+        }
+        if (type != null) {
+            sql.append(" AND type = ?");
+            params.add(type.name());
+        }
+        if (category != null) {
+            sql.append(" AND category = ?");
+            params.add(category.name());
+        }
+
+        List<Transaction> transactions = new ArrayList<>();
+        try (PreparedStatement stmt = connection.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                stmt.setString(i + 1, params.get(i));
+            }
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    transactions.add(mapRow(rs));
+                }
+            }
+        }
+        return transactions;
+    }
+
+
 }
