@@ -13,7 +13,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class FinanceTracker {
     TransactionDAO transactionDAO;
@@ -79,4 +81,14 @@ public class FinanceTracker {
         return balance;
     }
 
+    public Map<Category, BigDecimal> summarizeByCategory(LocalDate startDate, LocalDate endDate) throws SQLException {
+        List<Transaction> expenses = transactionDAO.search(startDate, endDate, TransactionType.EXPENSE, null);
+        Map<Category, BigDecimal> sum = new HashMap<>();
+        for (Transaction t : expenses) {
+            Category category = t.getCategory();
+            BigDecimal currentAmount = sum.getOrDefault(category, BigDecimal.ZERO);
+            sum.put(category, currentAmount.add(t.getAmount()));
+        }
+        return sum;
+    }
 }
