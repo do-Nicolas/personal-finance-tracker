@@ -1,12 +1,11 @@
 package com.nicolasDomingos.finances.service;
 
+import com.nicolasDomingos.finances.dao.BudgetDAO;
 import com.nicolasDomingos.finances.dao.ConnectionFactory;
 import com.nicolasDomingos.finances.dao.TransactionDAO;
 import com.nicolasDomingos.finances.exception.InvalidAmountException;
 import com.nicolasDomingos.finances.exception.InvalidTransactionException;
-import com.nicolasDomingos.finances.model.Category;
-import com.nicolasDomingos.finances.model.Transaction;
-import com.nicolasDomingos.finances.model.TransactionType;
+import com.nicolasDomingos.finances.model.*;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -19,6 +18,7 @@ import java.util.Map;
 
 public class FinanceTracker {
     TransactionDAO transactionDAO;
+    BudgetDAO budgetDAO;
     public FinanceTracker(){
         try {
             startDB();
@@ -30,6 +30,7 @@ public class FinanceTracker {
         Connection connection = ConnectionFactory.createConnection();
         createTables(connection);
        transactionDAO = new TransactionDAO(connection);
+       budgetDAO = new BudgetDAO(connection);
     }
     private void createTables(Connection connection) throws SQLException {
         try(Statement stmt = connection.createStatement()){
@@ -37,12 +38,18 @@ public class FinanceTracker {
                     CREATE TABLE IF NOT EXISTS transactions (
                         id INTEGER PRIMARY KEY AUTOINCREMENT,
                         description TEXT NOT NULL,
-                        amount REAL NOT NULL,
+                        amount TEXT NOT NULL,
                         type TEXT NOT NULL,
                         category TEXT NOT NULL,
                         date TEXT NOT NULL
                     );
                     """);
+            stmt.execute("""
+                    CREATE TABLE IF NOT EXISTS budgets (
+                        year_month TEXT PRIMARY KEY,
+                        limit_amount TEXT NOT NULL
+                    );
+            """);
         }
     }
 
@@ -91,4 +98,34 @@ public class FinanceTracker {
         }
         return sum;
     }
+
+    public void setMonthlyBudget(int year, int month, BigDecimal limitAmount) throws SQLException, InvalidAmountException {
+        if (limitAmount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new InvalidAmountException("O orçamento deve ser maior que zero");
+        }
+        String yearMonth = String.format("%04d-%02d", year, month);
+        budgetDAO.saveOrUpdate(new Budget(yearMonth, limitAmount));
+    }
+
+    public BudgetStatus checkBudget(int year, int month) throws SQLException {
+        String yearMonth = String.format("%04d-%02d", year, month);
+        Budget budget = budgetDAO.findByYearMonth(yearMonth);
+
+        if (budget == null) {
+            return new BudgetStatus(false, null, null); // sem orçamento definido
+        }
+
+        LocalDate inicio = LocalDate.of(year, month, 1);
+        LocalDate fim = inicio.withDayOfMonth(inicio.lengthOfMonth());
+
+        List<Transaction> despesas = transactionDAO.search(inicio, fim, TransactionType.EXPENSE, null);
+
+        BigDecimal totalGasto = BigDecimal.ZERO;
+        for (Transaction t : despesas) {
+            totalGasto = totalGasto.add(t.getAmount());
+        }
+
+        return new BudgetStatus(true, budget.getLimitAmount(), totalGasto);
+    }
+
 }
